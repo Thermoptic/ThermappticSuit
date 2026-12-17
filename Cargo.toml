@@ -1,6 +1,6 @@
 [package]
 name = "thermapptic-suit"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "ThermAPPtic Suit - portable launcher for Thermoptic's Windows programs"
 

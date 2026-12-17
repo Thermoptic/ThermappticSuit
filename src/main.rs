@@ -704,6 +704,12 @@ impl Suit {
 
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 18.0;
+            let all_sel = self.rows.iter().all(|r| r.selected);
+            if link(ui, if all_sel { "select none" } else { "select all" }, true).clicked() {
+                for r in &mut self.rows {
+                    r.selected = !all_sel;
+                }
+            }
             if link(ui, &format!("download selected ({})", sel.len()), !sel.is_empty()).clicked() {
                 for i in &sel {
                     self.install(*i, ctx);
@@ -713,9 +719,6 @@ impl Suit {
                 for i in &upd {
                     self.install(*i, ctx);
                 }
-            }
-            if link(ui, "check for updates", !checking).clicked() {
-                self.check_all(ctx);
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let mut all = !installed.is_empty() && installed.iter().all(|&i| self.rows[i].auto);
@@ -731,6 +734,10 @@ impl Suit {
         ui.horizontal(|ui| {
             if link(ui, "main.github", true).clicked() {
                 ctx.open_url(egui::OpenUrl::new_tab("https://github.com/Thermoptic"));
+            }
+            ui.add_space(8.0);
+            if link(ui, "check for updates", !checking).clicked() {
+                self.check_all(ctx);
             }
             ui.label(muted(self.status.clone(), 12.0));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
