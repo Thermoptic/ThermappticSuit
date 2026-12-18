@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshot.png" alt="ThermAPPtic Suit window" width="560">
+  <img src="docs/screenshot.png" alt="ThermAPPtic Suit window" width="520">
 </p>
 
 # ThermAPPtic Suit
@@ -37,6 +37,7 @@ ThermappticSuit/
   TidyTiles/
 ```
 
+- **select all / download selected**: tick the programs you want (or use select all) and download them in one go.
 - **get / update**: downloads the newest release (prereleases included) from GitHub, unpacks it into the program's folder and finds the right exe. Updates overwrite the program files but never delete the settings that sit next to each exe. If a program is running, its old exe is renamed to `.old` and removed on the next install.
 - **start**: runs the program from its own folder.
 - **autostart**: a per-user entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, so no admin rights are needed. Switch it on per program or for all of them, and untick to remove it.

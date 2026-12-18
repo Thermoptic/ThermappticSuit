@@ -1,6 +1,6 @@
 [package]
 name = "thermapptic-suit"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "ThermAPPtic Suit - portable launcher for Thermoptic's Windows programs"
 
@@ -11,7 +11,7 @@ raw-window-handle = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ureq = "2"
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 winreg = "0.56"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 

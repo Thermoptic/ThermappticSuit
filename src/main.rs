@@ -89,8 +89,8 @@ fn main() -> eframe::Result {
         });
     let mut vp = egui::ViewportBuilder::default()
         .with_title("ThermAPPtic Suit")
-        .with_inner_size([820.0, 820.0])
-        .with_min_inner_size([680.0, 600.0])
+        .with_inner_size([920.0, 900.0])
+        .with_min_inner_size([760.0, 680.0])
         .with_decorations(false);
     if let Some(i) = icon {
         vp = vp.with_icon(i);
@@ -380,29 +380,42 @@ fn cbox(ui: &mut egui::Ui, on: &mut bool, label: &str, enabled: bool) -> egui::R
     resp
 }
 
-/// Clips the OS window to a rounded rectangle (no transparency needed, works on Windows 10).
-fn round_window(frame: &eframe::Frame, ppp: f32) {
+/// Windows 10 gives an undecorated window a 1 px non-client strip on top (a dark line) and then
+/// clips the last row at the bottom. Answering WM_NCCALCSIZE ourselves makes the client area the
+/// whole window, so our own outline is the outermost pixel row on all four sides.
+unsafe extern "system" fn no_frame_proc(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    msg: u32,
+    wparam: usize,
+    lparam: isize,
+    _id: usize,
+    _data: usize,
+) -> isize {
+    use windows_sys::Win32::UI::Shell::DefSubclassProc;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_NCCALCSIZE;
+    if msg == WM_NCCALCSIZE && wparam != 0 {
+        return 0;
+    }
+    unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+}
+
+fn flatten_window_once(frame: &eframe::Frame) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use windows_sys::Win32::Foundation::RECT;
-    use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
-    use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
-    static LAST: AtomicU64 = AtomicU64::new(0);
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use windows_sys::Win32::UI::Shell::SetWindowSubclass;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+    };
+    static DONE: AtomicBool = AtomicBool::new(false);
+    if DONE.swap(true, Ordering::Relaxed) {
+        return;
+    }
     let Ok(h) = frame.window_handle() else { return };
     let RawWindowHandle::Win32(w) = h.as_raw() else { return };
     let hwnd = w.hwnd.get() as *mut std::ffi::c_void;
-    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     unsafe {
-        if GetClientRect(hwnd, &mut r) == 0 || r.right == 0 {
-            return;
-        }
-        let key = ((r.right as u64) << 32) | r.bottom as u64;
-        if LAST.swap(key, Ordering::Relaxed) == key {
-            return;
-        }
-        let d = (28.0 * ppp) as i32; // diameter = 2 * 14 px radius
-        let rgn = CreateRoundRectRgn(0, 0, r.right + 1, r.bottom + 1, d, d);
-        SetWindowRgn(hwnd, rgn, 1); // the system owns the region now
+        SetWindowSubclass(hwnd, Some(no_frame_proc), 1, 0);
+        SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }
 
@@ -437,23 +450,25 @@ fn muted(text: impl Into<String>, size: f32) -> RichText {
 
 impl eframe::App for Suit {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        round_window(frame, ui.ctx().pixels_per_point());
+        flatten_window_once(frame);
         let ctx = ui.ctx().clone();
         self.pump();
         let now = ctx.input(|i| i.time);
         let pointer = ctx.pointer_hover_pos();
 
-        let window = egui::Frame::new().fill(BG);
-        egui::CentralPanel::default().frame(window).show(ui, |ui| {
+        // Plain square window: solid background and a 1 px outline.
+        let full = ctx.content_rect();
+        ui.painter().rect_filled(full, 0.0, BG);
+        egui::CentralPanel::default().frame(egui::Frame::new()).show(ui, |ui| {
         // Own title strip (no Windows frame): drag to move, minimise and close.
-        let strip = Rect::from_min_size(ui.max_rect().min, Vec2::new(ui.max_rect().width(), 34.0));
+        let strip = Rect::from_min_size(ui.max_rect().min, Vec2::new(ui.max_rect().width(), 44.0));
         let drag = ui.interact(strip, egui::Id::new("drag") /* ok */, Sense::click_and_drag());
         if drag.drag_started_by(egui::PointerButton::Primary) {
             ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
         }
         ui.scope_builder(
             egui::UiBuilder::new()
-                .max_rect(strip.shrink2(Vec2::new(22.0, 6.0)))
+                .max_rect(strip.shrink2(Vec2::new(32.0, 14.0)))
                 .layout(Layout::right_to_left(Align::Center)),
             |ui| {
                 ui.spacing_mut().item_spacing.x = 18.0;
@@ -465,14 +480,14 @@ impl eframe::App for Suit {
                 }
             },
         );
-        ui.add_space(34.0);
+        ui.add_space(52.0);
 
         egui::Panel::bottom("footer")
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 48, right: 48, top: 12, bottom: 20 }))
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 72, right: 72, top: 16, bottom: 36 }))
             .show(ui, |ui| self.footer(ui, &ctx));
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 48, right: 48, top: 6, bottom: 6 }))
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 72, right: 72, top: 6, bottom: 10 }))
             .show(ui, |ui| {
                 // Header: folder glyph, name, tagline.
                 ui.horizontal(|ui| {
@@ -564,9 +579,8 @@ impl eframe::App for Suit {
             });
         });
 
-        // Thin rounded outline (the window itself is clipped to the same shape).
-        let full = ctx.content_rect();
-        ui.painter().rect_stroke(full.shrink(0.5), 14.0, Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
+        // One even 1 px outline, drawn inside the window edge so nothing is clipped.
+        ui.painter().rect_stroke(full, 0.0, Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
         resize_handles(ui, full);
 
         // Typewriter slogans start on hover and stay, like on the website.
@@ -605,10 +619,10 @@ impl Suit {
             let (slot, _) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::hover());
             r.branch_y = slot.center().y;
             let isz = if r.def.name == "TheLastFolder" { 72.0 } else { 64.0 };
-            ui.put(
-                Rect::from_center_size(slot.center(), Vec2::splat(isz)),
-                egui::Image::new(&r.tex).fit_to_exact_size(Vec2::splat(isz)),
-            );
+            // Painted, not placed, so the larger icon does not push the text column.
+            egui::Image::new(&r.tex)
+                .fit_to_exact_size(Vec2::splat(isz))
+                .paint_at(ui, Rect::from_center_size(slot.center(), Vec2::splat(isz)));
             ui.add_space(8.0);
 
             let right_w = 214.0;
